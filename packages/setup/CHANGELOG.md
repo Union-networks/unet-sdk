@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.0.0-rc.6
+
+### Patch Changes
+
+- @u-net/issuer@2.0.0-rc.6
+
+## 2.0.0-rc.5
+
+### Patch Changes
+
+- @u-net/issuer@2.0.0-rc.5
+
+## 2.0.0-rc.4
+
+### Patch Changes
+
+- @u-net/issuer@2.0.0-rc.4
+
 ## 2.0.0-rc.3
 
 ### Patch Changes

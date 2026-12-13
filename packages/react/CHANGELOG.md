@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.0.0-rc.6
+
+### Patch Changes
+
+- @u-net/client@2.0.0-rc.6
+  - @u-net/verification@2.0.0-rc.6
+  - @u-net/web-login@2.0.0-rc.6
+
+## 2.0.0-rc.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @u-net/client@2.0.0-rc.5
+  - @u-net/verification@2.0.0-rc.5
+  - @u-net/web-login@2.0.0-rc.5
+
+## 2.0.0-rc.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @u-net/web-login@2.0.0-rc.4
+  - @u-net/client@2.0.0-rc.4
+  - @u-net/verification@2.0.0-rc.4
+
 ## 2.0.0-rc.3
 
 ### Patch Changes

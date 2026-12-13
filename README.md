@@ -17,7 +17,7 @@ Providers own scoped profiles, login sessions, attestation applications, encrypt
 
 ## Install
 
-As checked on 2026-10-08, all eight canonical packages have `next = 2.0.0-rc.2` and `latest = 1.0.0` on npm. The current source includes later security fixes and staged issuer recovery APIs that are not in published rc.2. The coordinated `2.0.0-rc.3` tester candidate is versioned and packed locally, but not published. See [tester-beta consolidation](docs/releases/2.0.0-rc.3.md) for exact-source validation, artifact handoff, and remaining gates. Do not use `@next` as evidence that these source fixes are installed.
+For V2 miniapps, use the `next` channel. Version `2.0.0-rc.6` includes [official inbox confirmation](docs/packages/server.md), [miniapp login readiness](docs/guides/miniapp-ready.md), and [manual verification](docs/guides/manual-verification-v2.md). Check the resolved versions in your lockfile: existing dependencies and vendored tarballs do not update automatically.
 
 Release candidates use the `next` tag:
 
