@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-rc.6 (next)
+
+- [Official inbox registration](packages/server) now confirms the exact recipient for wallets sending `x-unet-inbox-binding: 1`. Forward the header and the full response. Legacy clients keep their existing success body.
+- Includes the [miniapp login and readiness](guides/miniapp-ready) and [manual Verification V2](guides/manual-verification-v2) changes from the unpublished RC4 and RC5 candidates.
+- Update the V2 packages together, rebuild and redeploy your provider. This release does not move the stable `latest` tag.
+
 ## 2.0.0-rc.4 (local candidate, unpublished)
 
 - Added `runMiniappLogin` with callback-based host approval, browser-cookie exchange, authoritative account matching, initial-status initialization, and exact readiness completion.

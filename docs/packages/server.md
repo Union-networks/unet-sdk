@@ -3,7 +3,7 @@
 Provider-hosted sessions, manifests, retirement, official messaging, and metrics adapters.
 
 ```bash
-npm install @u-net/server
+npm install @u-net/server@next
 ```
 
 [Open the generated API reference](/api/generated/@u-net/server/README)

@@ -29,6 +29,6 @@ or send capability is not an ordinary retry. See the [provider integration guide
 
 `createUnetServiceManifest` and `createUnetServiceManifestHandler` advertise `miniapp: { launchReadinessVersion: 1 }` only with the explicit option `miniappLaunchReadiness: true`. Enable it only for providers using the shared `runMiniappLogin` flow and compatible host approval/completion contracts; omission or false leaves existing manifests unchanged. See the [miniapp readiness guide](https://next.docs.egress.live/guides/miniapp-ready). Do not deploy or publish solely on the basis of this SDK change.
 
-See the [server quickstart](https://next.docs.egress.live/quickstarts/sign-in-with-unet) and [SDK 2 migration](https://next.docs.egress.live/migration/security-2). The `2.0.0-rc.1` candidate is prepared but unpublished, including its documentation; upgrade providers, dashboard proxies, and mobile bridges together, without a v1 compatibility fallback.
+See the [server quickstart](https://next.docs.egress.live/quickstarts/sign-in-with-unet) and [SDK 2 migration](https://next.docs.egress.live/migration/security-2). Use `2.0.0-rc.6` or later for official inbox confirmation. Upgrade providers, dashboard proxies, and mobile bridges together, without a v1 compatibility fallback.
 
 See [docs.egress.live](https://docs.egress.live) for guides and the versioned API reference.
