@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import type { DirectLoginApproval, DirectLoginService, ServiceAccountRetirement } from './directLogin.js';
 import type { OfficialMessagingInboxRegistration, OfficialMessagingInboxStore } from './officialMessagingInbox.js';
-import { registerOfficialMessagingInbox } from './officialMessagingInbox.js';
+import { canonicalOfficialInboxRegistration, registerOfficialMessagingInbox } from './officialMessagingInbox.js';
 import type { DirectLoginAccountStore } from './directLogin.js';
 import { assertDirectLoginBrowserOrigin, createDirectLoginRedemptionSecret, directLoginBrowserCookie, readDirectLoginBrowserSecret } from './directLoginBrowser.js';
 
@@ -161,14 +162,22 @@ export function createDirectLoginWebHandlers(options: DirectLoginWebAdapterOptio
     officialInbox: async (request: Request): Promise<Response> => {
       if (!options.inboxStore) return json({ success: false, error: 'official_messaging_not_configured' }, 404);
       try {
+        const binding = request.headers.get('x-unet-inbox-binding');
+        if (binding !== null && binding !== '1') throw new Error('protocol_upgrade_required');
+        const registration = await body<OfficialMessagingInboxRegistration & JsonObject>(request);
+        if (binding === '1' && !/^[A-Za-z0-9_-]{43}$/.test(registration.recipientEncryptionPublicKey)) {
+          throw new Error('official_inbox_recipient_invalid');
+        }
         await registerOfficialMessagingInbox({
           serviceId: options.serviceId,
           origin: options.origin,
-          registration: await body<OfficialMessagingInboxRegistration & JsonObject>(request),
+          registration,
           accountStore: options.accountStore,
           inboxStore: options.inboxStore,
         });
-        return json({ success: true });
+        if (binding === null) return json({ success: true });
+        const requestDigest = createHash('sha256').update(canonicalOfficialInboxRegistration(registration)).digest('hex');
+        return json({ success: true, recipientBinding: { version: 1, requestDigest } });
       } catch (error) {
         return safeError(error);
       }

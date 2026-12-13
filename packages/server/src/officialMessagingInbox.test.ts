@@ -20,7 +20,7 @@ describe('provider-owned official inbox registration', () => {
     };
     const inboxStore: OfficialMessagingInboxStore = {
       register: async (value) => { saved.push(value); },
-      resolve: async () => undefined,
+      resolve: async () => saved[0],
       retire: async () => undefined,
     };
     const unsigned: Omit<OfficialMessagingInboxRegistration, 'signature'> = {
