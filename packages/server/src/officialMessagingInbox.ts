@@ -32,6 +32,19 @@ export interface OfficialMessagingInboxStore {
 }
 
 const normalizeOrigin = (value: string): string => new URL(value).origin;
+const registrationWindowMs = 5 * 60_000;
+
+function requireSameRecipient(
+  saved: ProviderOfficialMessagingRecipient | undefined,
+  registration: OfficialMessagingInboxRegistration,
+): void {
+  if (!saved || saved.mailboxAddress !== registration.mailboxAddress
+    || saved.recipientReference !== registration.recipientReference
+    || saved.recipientEncryptionPublicKey !== registration.recipientEncryptionPublicKey
+    || saved.sendCapability !== registration.sendCapability) {
+    throw new Error('official_inbox_already_registered');
+  }
+}
 
 /** @public */
 export function canonicalOfficialInboxRegistration(
@@ -59,7 +72,14 @@ export async function registerOfficialMessagingInbox(input: {
   inboxStore: OfficialMessagingInboxStore;
   now?: Date;
 }): Promise<void> {
-  const registration = input.registration;
+  const registration = { ...input.registration };
+  // The signed wire format uses a newline between each field.
+  const fields = [registration.serviceId, registration.origin, registration.scopedUserId,
+    registration.mailboxAddress, registration.recipientEncryptionPublicKey, registration.sendCapability,
+    registration.recipientReference, registration.signedAtIso, registration.signature];
+  if (fields.some(value => typeof value !== 'string' || !value || /[\r\n\0]/.test(value))) {
+    throw new Error('official_inbox_registration_invalid');
+  }
   if (
     registration.protocolVersion !== 2
     || registration.serviceId !== input.serviceId
@@ -69,9 +89,13 @@ export async function registerOfficialMessagingInbox(input: {
   if (!/^mbx_[A-Za-z0-9_-]{16,}$/.test(registration.mailboxAddress)) throw new Error('official_inbox_mailbox_invalid');
   if (registration.sendCapability.length < 24 || registration.recipientEncryptionPublicKey.length < 32) throw new Error('official_inbox_capability_invalid');
   const signedAt = Date.parse(registration.signedAtIso);
-  if (!Number.isFinite(signedAt) || Math.abs((input.now ?? new Date()).getTime() - signedAt) > 5 * 60_000) {
-    throw new Error('official_inbox_registration_stale');
-  }
+  const assertFresh = () => {
+    const now = input.now?.getTime() ?? Date.now();
+    if (!Number.isFinite(signedAt) || !Number.isFinite(now) || Math.abs(now - signedAt) > registrationWindowMs) {
+      throw new Error('official_inbox_registration_stale');
+    }
+  };
+  assertFresh();
   const accountPublicKey = await input.accountStore.getPublicKey(registration.scopedUserId);
   if (!accountPublicKey) throw new Error('official_inbox_account_unavailable');
   const { signature, ...unsigned } = registration;
@@ -82,7 +106,18 @@ export async function registerOfficialMessagingInbox(input: {
     Buffer.from(signature, 'base64url'),
   );
   if (!valid) throw new Error('official_inbox_registration_bad_signature');
-  await input.inboxStore.register(registration);
+  // A retry is not key rotation. Do not let a custom upsert replace a known recipient.
+  let saved = await input.inboxStore.resolve(registration.scopedUserId);
+  if (!saved) {
+    assertFresh();
+    await input.inboxStore.register({ ...registration });
+    saved = await input.inboxStore.resolve(registration.scopedUserId);
+  }
+  requireSameRecipient(saved, registration);
+  if (await input.accountStore.getPublicKey(registration.scopedUserId) !== accountPublicKey) {
+    throw new Error('official_inbox_account_unavailable');
+  }
+  assertFresh();
 }
 
 /** @public */
@@ -109,23 +144,22 @@ export class PostgresOfficialMessagingInboxStore implements OfficialMessagingInb
   public constructor(private readonly db: SqlClient) {}
 
   public async register(registration: OfficialMessagingInboxRegistration): Promise<void> {
-    const existing = await this.db.query<{ mailbox_address: string; recipient_reference: string; status: string }>(
-      'SELECT mailbox_address,recipient_reference,status FROM unet_official_inboxes_v2 WHERE scoped_user_id=$1',
-      [registration.scopedUserId],
-    );
-    if (existing.rows[0]) {
-      if (existing.rows[0].status !== 'active') throw new Error('official_inbox_retired');
-      if (existing.rows[0].mailbox_address !== registration.mailboxAddress || existing.rows[0].recipient_reference !== registration.recipientReference) {
-        throw new Error('official_inbox_already_registered');
-      }
-      return;
-    }
-    await this.db.query(
-      `INSERT INTO unet_official_inboxes_v2
+    // One statement works with both a pool and a transaction client. Lock account first,
+    // never overwrite a winner, and use a fresh snapshot after a concurrent insert.
+    const inserted = await this.db.query(
+      `WITH active AS MATERIALIZED (
+         SELECT scoped_user_id FROM unet_service_accounts_v2
+         WHERE scoped_user_id=$1 AND status='active' FOR UPDATE
+       )
+       INSERT INTO unet_official_inboxes_v2
        (scoped_user_id,mailbox_address,recipient_encryption_public_key,send_capability,recipient_reference,status)
-       VALUES($1,$2,$3,$4,$5,'active')`,
-      [registration.scopedUserId, registration.mailboxAddress, registration.recipientEncryptionPublicKey, registration.sendCapability, registration.recipientReference],
+       SELECT scoped_user_id,$2,$3,$4,$5,'active' FROM active
+       WHERE abs(extract(epoch FROM clock_timestamp()) * 1000 - $6::bigint) <= $7::bigint
+       ON CONFLICT (scoped_user_id) DO NOTHING RETURNING 1`,
+      [registration.scopedUserId, registration.mailboxAddress, registration.recipientEncryptionPublicKey,
+        registration.sendCapability, registration.recipientReference, Date.parse(registration.signedAtIso), registrationWindowMs],
     );
+    if (!inserted.rows.length) requireSameRecipient(await this.resolve(registration.scopedUserId), registration);
   }
 
   public async resolve(scopedUserId: string): Promise<ProviderOfficialMessagingRecipient | undefined> {
@@ -136,7 +170,8 @@ export class PostgresOfficialMessagingInboxStore implements OfficialMessagingInb
       send_capability: string;
     }>(
       `SELECT recipient_reference,recipient_encryption_public_key,mailbox_address,send_capability
-       FROM unet_official_inboxes_v2 WHERE scoped_user_id=$1 AND status='active'`,
+       FROM unet_official_inboxes_v2 i JOIN unet_service_accounts_v2 a USING (scoped_user_id)
+       WHERE scoped_user_id=$1 AND i.status='active' AND a.status='active'`,
       [scopedUserId],
     );
     const row = result.rows[0];
